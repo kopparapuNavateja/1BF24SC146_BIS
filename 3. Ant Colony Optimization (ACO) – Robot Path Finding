@@ -1,0 +1,78 @@
+import heapq
+from itertools import combinations, permutations
+
+def manhattan(a, b):
+    return abs(a[0] - b[0]) + abs(a[1] - b[1])
+
+def reconstruct_path(came_from, current):
+    path = [current]
+    while current in came_from:
+        current = came_from[current]
+        path.append(current)
+    return path[::-1]
+
+def astar(grid, start, goal):
+    rows, cols = len(grid), len(grid[0])
+    q = [(0, start)]
+    came_from = {}
+    g = {start: 0}
+
+    while q:
+        _, curr = heapq.heappop(q)
+        if curr == goal:
+            return reconstruct_path(came_from, goal), g[goal]
+
+        for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+            nr, nc = curr[0] + dr, curr[1] + dc
+            neighbor = (nr, nc)
+            if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:
+                n_g = g[curr] + 1
+                if n_g < g.get(neighbor, float('inf')):
+                    came_from[neighbor] = curr
+                    g[neighbor] = n_g
+                    heapq.heappush(q, (n_g + manhattan(neighbor, goal), neighbor))
+    return None, float('inf')
+
+def plan_tour(grid, pts):
+    n = len(pts)
+    dist = [[0] * n for _ in range(n)]
+    paths = {}
+
+    for i, j in combinations(range(n), 2):
+        path, cost = astar(grid, pts[i], pts[j])
+        dist[i][j] = dist[j][i] = cost
+        paths[(i, j)] = path
+        paths[(j, i)] = path[::-1]
+
+    def tour_cost(t):
+        return sum(dist[t[k]][t[k + 1]] for k in range(len(t) - 1))
+
+    best_order = None
+    best_cost = float('inf')
+    for perm in permutations(range(1, n)):
+        t = (0,) + perm + (0,)
+        c = tour_cost(t)
+        if c < best_cost:
+            best_cost = c
+            best_order = t
+
+    traj = []
+    for k in range(n):
+        segment = paths[(best_order[k], best_order[k + 1])]
+        traj += segment[:-1] if k < n - 1 else segment
+
+    return best_order, best_cost, traj
+
+grid = [
+    [0, 0, 0, 0, 0],
+    [0, 1, 1, 0, 0],
+    [0, 0, 0, 1, 0],
+    [0, 1, 0, 0, 0],
+    [0, 0, 0, 0, 0]
+]
+waypoints = [(0, 0), (0, 4), (4, 4), (4, 0)]
+
+order, cost, trajectory = plan_tour(grid, waypoints)
+print("Optimal Waypoint Order:", order)
+print("Total Steps:", cost)
+print("Robot Trajectory:", trajectory)
