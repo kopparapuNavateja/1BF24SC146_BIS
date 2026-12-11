@@ -1,0 +1,68 @@
+import numpy as np
+
+np.random.seed(42)
+
+start_pos = np.array([0.0, 0.0, 0.0])
+target_pos = np.array([50.0, 50.0, 20.0])
+obstacles = [
+    (np.array([15.0, 15.0, 5.0]), 5.0),
+    (np.array([30.0, 30.0, 10.0]), 6.0),
+]
+
+num_waypoints = 5
+swarm_size = 30
+max_iterations = 100
+w = 0.8
+w_decay = 0.99
+c1 = 1.5
+c2 = 1.5
+v_max = 2.0
+
+def generate_path(start, target):
+    t = np.linspace(0, 1, num_waypoints + 2)[1:-1][:, None]
+    waypoints = start + t * (target - start) + np.random.uniform(-5, 5, (num_waypoints, 3))
+    return waypoints
+
+def cost_function(waypoints, obstacles):
+    path = np.vstack([start_pos, waypoints, target_pos])
+    distance = np.sum(np.linalg.norm(np.diff(path, axis=0), axis=1))
+    penalty = 0.0
+    for pt in waypoints:
+        for center, radius in obstacles:
+            dist = np.linalg.norm(pt - center)
+            if dist < radius:
+                penalty += 1000.0 * (radius - dist)
+    return distance + penalty
+
+positions = [generate_path(start_pos, target_pos) for _ in range(swarm_size)]
+velocities = [np.random.uniform(-1, 1, (num_waypoints, 3)) for _ in range(swarm_size)]
+pbest_pos = [p.copy() for p in positions]
+pbest_cost = [cost_function(p, obstacles) for p in positions]
+
+gbest_idx = int(np.argmin(pbest_cost))
+gbest_pos = pbest_pos[gbest_idx].copy()
+gbest_cost = pbest_cost[gbest_idx]
+
+for _ in range(max_iterations):
+    w *= w_decay
+    for i in range(swarm_size):
+        r1, r2 = np.random.rand(), np.random.rand()
+        velocities[i] = (
+            w * velocities[i]
+            + c1 * r1 * (pbest_pos[i] - positions[i])
+            + c2 * r2 * (gbest_pos - positions[i])
+        )
+        velocities[i] = np.clip(velocities[i], -v_max, v_max)
+        positions[i] = positions[i] + velocities[i]
+
+        current_cost = cost_function(positions[i], obstacles)
+        if current_cost < pbest_cost[i]:
+            pbest_cost[i] = current_cost
+            pbest_pos[i] = positions[i].copy()
+        if current_cost < gbest_cost:
+            gbest_cost = current_cost
+            gbest_pos = positions[i].copy()
+
+optimized_path = np.vstack([start_pos, gbest_pos, target_pos])
+print("Optimized Waypoints:")
+print(optimized_path)
