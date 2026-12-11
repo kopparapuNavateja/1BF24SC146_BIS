@@ -1,0 +1,53 @@
+import random
+
+random.seed(42)
+
+feature_weights = [0.20, 0.04, 0.22, 0.18, -0.05]
+
+def evaluate_model(features):
+    if sum(features) == 0:
+        return 0.0
+    base_acc = 0.40 + sum(w for f, w in zip(features, feature_weights) if f == 1)
+    penalty = 0.02 * sum(features)
+    return round(max(0.0, min(1.0, base_acc - penalty)), 4)
+
+def fitness(features):
+    return evaluate_model(features)
+
+class Cell:
+    def __init__(self, features):
+        self.features = features
+        self.fitness = fitness(features)
+
+def get_neighbors(idx, population):
+    n = len(population)
+    return [population[(idx - 1) % n], population[(idx + 1) % n]]
+
+def update_features(curr_f, best_neigh_f):
+    new_f = [
+        best_neigh_f[i] if random.random() < 0.5 else curr_f[i]
+        for i in range(len(curr_f))
+    ]
+    if random.random() < 0.2:
+        flip = random.randint(0, len(new_f) - 1)
+        new_f[flip] = 1 - new_f[flip]
+    return new_f
+
+cells, iterations, num_features = 10, 20, 5
+population = [Cell([random.randint(0, 1) for _ in range(num_features)]) for _ in range(cells)]
+best = max(population, key=lambda x: x.fitness)
+
+for _ in range(iterations):
+    for idx, cell in enumerate(population):
+        neigh = get_neighbors(idx, population)
+        best_neigh = max(neigh, key=lambda x: x.fitness)
+        candidate_features = update_features(cell.features, best_neigh.features)
+        candidate_fit = fitness(candidate_features)
+        if candidate_fit > cell.fitness:
+            cell.features = candidate_features
+            cell.fitness = candidate_fit
+        if cell.fitness > best.fitness:
+            best = Cell(cell.features[:])
+
+print("Best features:", best.features)
+print("Best accuracy:", best.fitness)
